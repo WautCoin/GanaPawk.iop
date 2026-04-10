@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Update Profile – GanaPawk</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #f4f6f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.1);
+      padding: 2rem 2.5rem;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    h1 {
+      margin: 0 0 1.5rem;
+      font-size: 1.4rem;
+      color: #1a1a2e;
+    }
+
+    label {
+      display: block;
+      margin-bottom: .3rem;
+      font-size: .875rem;
+      font-weight: 600;
+      color: #374151;
+    }
+
+    input, textarea {
+      width: 100%;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: .55rem .75rem;
+      font-size: .95rem;
+      color: #111827;
+      margin-bottom: 1rem;
+      transition: border-color .2s;
+    }
+
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99,102,241,.15);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    .avatar-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .avatar-preview {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid #e5e7eb;
+      background: #e5e7eb;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: .6rem 1.25rem;
+      border-radius: 8px;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: background .2s, opacity .2s;
+    }
+
+    .btn-primary {
+      background: #6366f1;
+      color: #fff;
+      width: 100%;
+    }
+
+    .btn-primary:hover { background: #4f46e5; }
+    .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+
+    .alert {
+      display: none;
+      padding: .75rem 1rem;
+      border-radius: 8px;
+      margin-top: 1rem;
+      font-size: .9rem;
+    }
+
+    .alert-success { background: #d1fae5; color: #065f46; display: block; }
+    .alert-error   { background: #fee2e2; color: #991b1b; display: block; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Update Profile</h1>
+
+    <form id="profileForm" novalidate>
+      <div class="avatar-row">
+        <img id="avatarPreview" class="avatar-preview"
+             src="https://ui-avatars.com/api/?name=User&background=6366f1&color=fff"
+             alt="Avatar preview" />
+        <div>
+          <label for="avatar">Profile picture URL</label>
+          <input type="url" id="avatar" name="avatar"
+                 placeholder="https://example.com/photo.jpg" />
+        </div>
+      </div>
+
+      <label for="displayName">Display name <span style="color:#ef4444">*</span></label>
+      <input type="text" id="displayName" name="displayName"
+             placeholder="Your name" required maxlength="80" />
+
+      <label for="username">Username <span style="color:#ef4444">*</span></label>
+      <input type="text" id="username" name="username"
+             placeholder="username" required pattern="^[a-zA-Z0-9_]{3,30}$"
+             maxlength="30" />
+
+      <label for="email">Email <span style="color:#ef4444">*</span></label>
+      <input type="email" id="email" name="email"
+             placeholder="you@example.com" required />
+
+      <label for="bio">Bio</label>
+      <textarea id="bio" name="bio" placeholder="A short bio…" maxlength="300"></textarea>
+
+      <label for="website">Website</label>
+      <input type="url" id="website" name="website"
+             placeholder="https://yoursite.com" />
+
+      <button type="submit" class="btn btn-primary" id="saveBtn">Save changes</button>
+    </form>
+
+    <div id="statusMsg" class="alert" role="status"></div>
+  </div>
+
+  <script>
+    'use strict';
+
+    const STORAGE_KEY = 'ganapawk_profile';
+    const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,30}$/;
+
+    /* ── helpers ── */
+    function $(id) { return document.getElementById(id); }
+
+    function isSafeUrl(value) {
+      try {
+        const u = new URL(value);
+        return u.protocol === 'https:';
+      } catch { return false; }
+    }
+
+    function sanitizeString(value) {
+      return (typeof value === 'string') ? value.slice(0, 1000) : '';
+    }
+
+    function loadProfile() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
+        return {
+          displayName: sanitizeString(parsed.displayName),
+          username:    sanitizeString(parsed.username),
+          email:       sanitizeString(parsed.email),
+          bio:         sanitizeString(parsed.bio),
+          website:     sanitizeString(parsed.website),
+          avatar:      sanitizeString(parsed.avatar),
+        };
+      } catch { return {}; }
+    }
+
+    function saveProfile(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    function showMessage(text, type) {
+      const el = $('statusMsg');
+      el.textContent = text;
+      el.className = 'alert alert-' + type;
+      setTimeout(() => { el.className = 'alert'; }, 4000);
+    }
+
+    function validateForm(data) {
+      if (!data.displayName.trim()) return 'Display name is required.';
+      if (!USERNAME_PATTERN.test(data.username))
+        return 'Username must be 3–30 characters (letters, digits, underscores).';
+      if (!data.email.includes('@'))
+        return 'Please enter a valid email address.';
+      return null;
+    }
+
+    /* ── initialise form from storage ── */
+    (function init() {
+      const profile = loadProfile();
+      if (profile.displayName) $('displayName').value = profile.displayName;
+      if (profile.username)    $('username').value    = profile.username;
+      if (profile.email)       $('email').value       = profile.email;
+      if (profile.bio)         $('bio').value         = profile.bio;
+      if (profile.website)     $('website').value     = profile.website;
+      if (profile.avatar && isSafeUrl(profile.avatar)) {
+        $('avatar').value = profile.avatar;
+        setAvatarSrc(profile.avatar);
+      }
+    })();
+
+    /* ── live avatar preview ── */
+    function setAvatarSrc(url) {
+      const img = $('avatarPreview');
+      const fallback = img.src;
+      img.onerror = function () { this.onerror = null; this.src = fallback; };
+      img.src = url;
+    }
+
+    $('avatar').addEventListener('input', function () {
+      const url = this.value.trim();
+      if (url && isSafeUrl(url)) setAvatarSrc(url);
+    });
+
+    /* ── form submit ── */
+    $('profileForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+
+      const data = {
+        displayName: $('displayName').value.trim(),
+        username:    $('username').value.trim(),
+        email:       $('email').value.trim(),
+        bio:         $('bio').value.trim(),
+        website:     $('website').value.trim(),
+        avatar:      $('avatar').value.trim(),
+      };
+
+      const error = validateForm(data);
+      if (error) { showMessage(error, 'error'); return; }
+
+      const btn = $('saveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Saving…';
+
+      /* Simulate async save (replace with real API call as needed) */
+      setTimeout(function () {
+        saveProfile(data);
+        btn.disabled = false;
+        btn.textContent = 'Save changes';
+        showMessage('Profile updated successfully!', 'success');
+      }, 600);
+    });
+  </script>
+</body>
+</html>
